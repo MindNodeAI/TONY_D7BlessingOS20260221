@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>祝福語BlessingOS™ - Tony 老師 AI 協作系統</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM & Babel -->
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "https://esm.sh/react@18.2.0",
+          "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+          "lucide-react": "https://esm.sh/lucide-react@0.263.1"
+        }
+      }
+    </script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        /* Custom Scrollbar for a cleaner look */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        /* Fade In Animation */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans antialiased overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { 
+            LayoutDashboard, Sparkles, Library, Settings, FileText, Search, Copy, 
+            Star, Edit3, Zap, Check, Share2, Info, Globe, Plus, Trash2, Save, 
+            Brain, ShieldCheck, UserCheck, Key, ExternalLink, AlertTriangle, 
+            MessageCircle, ChevronRight, HelpCircle, MousePointerClick, Loader2, 
+            User, Heart, Gift, Briefcase, Smile, Send, AlertCircle, GraduationCap, 
+            Award, Image as ImageIcon, Palette, RefreshCw, FileDown
+        } from 'lucide-react';
+
+        // --- Constants & Options ---
+        const RECIPIENT_ROLES = ["長輩", "家人", "朋友", "同事", "客戶", "學生", "主管", "合作夥伴", "大眾（群發）"];
+        const CHANNELS = ["LINE訊息", "簡訊", "卡片", "Email", "社群貼文（公開）"];
+        const OCCASIONS = [
+            "生日", "過年/新年", "節氣問候", "開工", "開業", "升遷", "轉職", "考試", "畢業", 
+            "結婚", "產後", "探病/手術前後", "搬家入厝", "旅行平安", "感謝回饋", "道歉修復", "回覆祝福"
+        ];
+        const GOALS = ["祝福", "鼓勵", "安慰", "感謝", "致意", "維繫關係", "回覆祝福"];
+        const EMOTION_TONES = ["溫暖", "喜氣", "沉穩", "俏皮", "正式", "低調", "元氣", "療癒"];
+        const STYLES = ["商務正式", "溫暖家常", "鼓勵陪伴", "俏皮不油", "高級簡約", "文雅詩意"];
+        const LENGTHS = ["超短（1–2行）", "標準（3–5行）", "卡片（6–10行）", "貼文（含emoji與#）"];
+        const NO_GOS = ["不油膩誇張", "不雞湯", "不說教", "不宗教", "不玄學", "不提年齡", "不提病名", "不提金錢"];
+
+        const IMAGES = {
+            LOGO: "https://i.postimg.cc/fT2sQW09/1.png", // TONY Logo
+            AVATAR: "https://i.postimg.cc/Y9NHgbfR/Gemini_Generated_Image_dn5aw3dn5aw3dn5a.png"
+        };
+
+        // --- Utility: Robust Clipboard Copy ---
+        const copyToClipboard = (text) => {
+            if (typeof text !== 'string') {
+                console.warn("Clipboard: tried to copy non-string", text);
+                return;
+            }
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => {
+                    alert("已複製！");
+                }).catch((err) => {
+                    console.warn("Clipboard API failed, trying fallback...", err);
+                    fallbackCopyTextToClipboard(text);
+                });
+            } else {
+                fallbackCopyTextToClipboard(text);
+            }
+        };
+
+        const fallbackCopyTextToClipboard = (text) => {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            textArea.style.top = "0";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) alert("已複製！");
+                else alert("複製失敗，請手動複製。");
+            } catch (err) {
+                console.error('Fallback: Oops, unable to copy', err);
+                alert("複製失敗，請手動複製。");
+            }
+            document.body.removeChild(textArea);
+        };
+
+        // --- Initial "Masterpiece" Data for Library ---
+        const MASTERPIECE_LIBRARY = [
+        {
+            id: "lib_001",
+            variant: "masterpiece_opening",
+            message: "老張，恭喜圓夢！\n這間咖啡廳的每一個角落，都看得到你過去十年的堅持。這不只是一間店，更是你對生活品味的宣言。祝開幕大吉，願你的熱情像這杯手沖咖啡一樣，香氣遠播，讓每一個進來的客人都捨不得離開。",
+            en_message: "Congratulations on realizing your dream! Every corner of this cafe reflects your persistence over the last decade. Wishing you a grand opening! May your passion spread like the aroma of fine coffee, captivating everyone who walks in.",
+            image_prompt: "【職人特寫】特寫鏡頭捕捉熱水注入深烘焙咖啡粉悶蒸時的泡沫隆起，細膩的白色煙霧繚繞，背景是溫暖的胡桃木色調與模糊的銅製器具。光影：倫勃朗光(Rembrandt Lighting)聚焦於濾杯，強調質感。風格：日系職人雜誌，溫暖黃光，哈蘇中畫幅質感，F2.8大光圈虛化。參數：無文字，9:16比例，8k畫質，微距攝影。",
+            short_1line: "恭喜圓夢！願這間店成為城市的溫暖角落，客似雲來！",
+            emoji_suggestion: ["☕", "✨", "🎉"],
+            tags: ["開業", "朋友", "溫暖家常"],
+            is_favorite: true,
+            created_at: "2026/01/10"
+        },
+        {
+            id: "lib_002",
+            variant: "masterpiece_birthday",
+            message: "陳阿姨，祝您生辰吉樂。\n歲月在您身上留下的不是痕跡，而是智慧與從容的光暈。願您如松間明月，清朗自在；如山間清風，舒心無憂。未來的日子，請繼續優雅地領著我們前行。",
+            en_message: "Wishing you a joyous birthday. Time has gifted you not with age, but with the halo of wisdom and grace. May you be as clear and free as the bright moon among pines. Please continue to lead us with your elegance.",
+            image_prompt: "【東方禪意】深邃的靛藍色夜空中掛著一輪皎潔的明月，前景是疏朗有致的松枝剪影，構圖採用三分法，大量留白，意境高遠。光影：月光下的冷色調，松針邊緣帶有銀色輪廓光。風格：水墨畫與現代攝影結合，高對比度，莊嚴肅穆。參數：無文字，9:16比例，8k畫質，長焦鏡頭壓縮感。",
+            short_1line: "祝阿姨松柏長青，歲月靜好，身體健康，平安喜樂。",
+            emoji_suggestion: ["🌕", "🌲", "🍵"],
+            tags: ["生日", "長輩", "文雅詩意"],
+            is_favorite: true,
+            created_at: "2026/01/10"
+        },
+        {
+            id: "lib_003",
+            variant: "masterpiece_recovery",
+            message: "親愛的，辛苦了。\n聽到生病的消息，心裡很是掛念。但請把它當作是身體在撒嬌，提醒你要按暫停鍵了。就像冬天的樹木需要落葉才能過冬，現在的你也需要這段靜養的時光。不用急，我們等你滿血回歸。",
+            en_message: "Take care, my dear. Hearing the news made me worry. But think of it as your body asking for a pause. Like trees resting in winter, you need this time to recharge. No rush, we are waiting for your full recovery.",
+            image_prompt: "【生命微距】泥土中鑽出的一顆嫩綠幼苗，沐浴在清晨柔和的側逆光中，葉片邊緣有晶瑩剔透的露珠，背景是模糊的森林地面光斑。光影：丁達爾效應(Tyndall effect)穿透樹林，象徵希望。風格：國家地理雜誌微距，清新自然，高飽和度綠色調。參數：無文字，9:16比例，8k畫質，100mm微距鏡頭。",
+            short_1line: "好好休息，把身體養好最重要，不用急，我們都在。",
+            emoji_suggestion: ["🌱", "💪", "💛"],
+            tags: ["探病", "朋友", "鼓勵陪伴"],
+            is_favorite: true,
+            created_at: "2026/01/10"
+        }
+        ];
+
+        // --- Presets Data ---
+        const DEFAULT_PRESETS = [
+        {
+            "id": "preset_birthday_friend",
+            "name": "生日｜朋友",
+            "desc": "適合熟識朋友，溫暖不尷尬",
+            "formData": {
+            "recipient_role": "朋友",
+            "relationship_level": 4,
+            "channel": "LINE訊息",
+            "occasion": "生日",
+            "goal": "祝福",
+            "emotion_tone": "溫暖",
+            "style": "溫暖家常",
+            "length": "標準（3–5行）",
+            "no_go": ["不油膩誇張", "不雞湯"],
+            "output_count": 5,
+            "signature": "不落款"
+            }
+        },
+        {
+            "id": "preset_birthday_elder",
+            "name": "生日｜長輩",
+            "desc": "得體尊重的祝壽用語",
+            "formData": {
+            "recipient_role": "長輩",
+            "relationship_level": 3,
+            "channel": "LINE訊息",
+            "occasion": "生日",
+            "goal": "祝福",
+            "emotion_tone": "沉穩",
+            "style": "文雅詩意",
+            "length": "標準（3–5行）",
+            "no_go": ["不提年齡", "不油膩誇張", "不雞湯"],
+            "output_count": 5,
+            "signature": "不落款"
+            }
+        },
+        {
+            "id": "preset_opening_customer",
+            "name": "開業｜客戶",
+            "desc": "大氣、正式、帶財氣",
+            "formData": {
+            "recipient_role": "客戶",
+            "relationship_level": 2,
+            "channel": "LINE訊息",
+            "occasion": "開業",
+            "goal": "祝福",
+            "emotion_tone": "正式",
+            "style": "商務正式",
+            "length": "標準（3–5行）",
+            "no_go": ["不油膩誇張", "不雞湯", "不提金錢"],
+            "output_count": 5,
+            "signature": "TONY老師"
+            }
+        },
+        {
+            "id": "preset_visit_elder",
+            "name": "探病/術後｜長輩",
+            "desc": "避開病名，專注於安心休息",
+            "formData": {
+            "recipient_role": "長輩",
+            "relationship_level": 4,
+            "channel": "LINE訊息",
+            "occasion": "探病/手術前後",
+            "goal": "安慰",
+            "emotion_tone": "溫暖",
+            "style": "鼓勵陪伴",
+            "length": "標準（3–5行）",
+            "no_go": ["不提病名", "不提年齡", "不說教", "不雞湯"],
+            "output_count": 5,
+            "signature": "不落款"
+            }
+        }
+        ];
+
+        // --- AI Persona Definition (V4.2 Pro Visuals) ---
+        const AI_PERSONA = {
+            role: "BlessingOS V4.2 視覺與文案導演",
+            definition: "你是一位精通文字與影像的藝術總監。文字上，你拒絕罐頭訊息，擅長微觀敘事與情境轉換（如：把『回國』轉化為『歸屬感』）。視覺上，你是一位資深攝影師，擅長撰寫專業的『繁體中文生圖提示詞』。你的提示詞必須包含：主體、環境、光影（如逆光、側光）、鏡頭語言（如景深、廣角）、質感（如膠片感、顆粒感），且嚴格遵守 9:16 的社群媒體比例。",
+            checklist: [
+                "【情境檢核】文字是否精準回應了 Context？",
+                "【視覺語言】提示詞是否使用了『繁體中文』並包含具體的攝影術語（光圈、焦段、風格）？",
+                "【技術規格】是否嚴格執行『無文字、9:16比例、8k畫質』？"
+            ],
+            identity: "Tony 老師的 AI 創意夥伴，專注於高品質的圖文生成。"
+        };
+
+        // --- API & Mock Logic ---
+
+        const callGeminiAPI = async (apiKey, formData) => {
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=${apiKey}`;
+            
+            const systemPrompt = `
+                Role: ${AI_PERSONA.role}
+                Identity: ${AI_PERSONA.identity}
+                Definition: ${AI_PERSONA.definition}
+                
+                [PRO VISUAL GENERATION PROTOCOL]
+                Task: Generate ${formData.output_count} unique blessing sets.
+                
+                Context Input:
+                - Recipient: ${formData.recipient_role} (Level: ${formData.relationship_level}/5)
+                - Name: ${formData.recipient_name || "None"}
+                - Context Notes (THE MUSE): "${formData.context_notes}"
+                - Occasion: ${formData.occasion}
+                - Style: ${formData.style}
+                
+                CRITICAL INSTRUCTIONS:
+                1. **Context-Driven Text**: Address the 'Context Notes' specifically. Pivot the blessing to match the life event (e.g., "Welcome Home" > "Birthday").
+                2. **Pro-Level Photography Prompts (Traditional Chinese)**: 
+                - The 'image_prompt' MUST be in **Traditional Chinese**.
+                - It MUST describe a scene that matches the text metaphor.
+                - It MUST include professional photography terms: e.g., "自然光 (Natural Light)", "景深 (Depth of Field)", "電影感調色 (Cinematic Color Grading)", "F1.8大光圈", "哈蘇色彩".
+                - Mandatory Tech Specs: "無文字 (no text), 9:16比例 (Vertical), 8k畫質, Nano Banana Pro Style".
+                
+                Output Format: JSON Array. Keys: "message", "en_message", "image_prompt", "short_1line", "emoji_suggestion" (Array), "hashtags" (Array), "risk_flags" (Array).
+                
+                CRITICAL: RETURN ONLY RAW JSON. DO NOT INCLUDE MARKDOWN FORMATTING.
+            `;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: systemPrompt }] }]
+                    })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                const text = data.candidates[0].content.parts[0].text;
+                
+                // --- ROBUST JSON EXTRACTION ---
+                let jsonStr = text;
+                
+                const arrayStart = text.indexOf('[');
+                const arrayEnd = text.lastIndexOf(']');
+                
+                if (arrayStart !== -1 && arrayEnd !== -1) {
+                    jsonStr = text.substring(arrayStart, arrayEnd + 1);
+                } else {
+                    const objStart = text.indexOf('{');
+                    const objEnd = text.lastIndexOf('}');
+                    if (objStart !== -1 && objEnd !== -1) {
+                        jsonStr = `[${text.substring(objStart, objEnd + 1)}]`;
+                    }
+                }
+                
+                jsonStr = jsonStr.replace(/```json/g, '').replace(/```/g, '').trim();
+
+                return JSON.parse(jsonStr);
+
+            } catch (error) {
+                console.error("AI Generation Error:", error);
+                throw new Error("AI 回應格式錯誤，請再試一次 (Parsing Failed)");
+            }
+        };
+
+        const callGeminiRewrite = async (apiKey, originalItem, instruction, constraints) => {
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=${apiKey}`;
+            
+            const prompt = `
+                Role: Senior Art Director.
+                Task: Rewrite message & UPDATE visual prompt based on instruction.
+                User Instruction: "${instruction}".
+                Original Message: "${originalItem.message}"
+                
+                Rules:
+                1. Rewrite message to be human and insightful.
+                2. **Rewrite 'image_prompt' in Traditional Chinese** to match the new tone. Use professional photography terms (e.g. "逆光", "膠片感").
+                3. Mandatory: "無文字, 9:16比例".
+                
+                Output Format: Return a SINGLE valid JSON object with keys: "message", "en_message", "image_prompt", "short_1line", "emoji_suggestion".
+                CRITICAL: RETURN ONLY RAW JSON.
+            `;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                const text = data.candidates[0].content.parts[0].text;
+                
+                let jsonStr = text;
+                const objStart = text.indexOf('{');
+                const objEnd = text.lastIndexOf('}');
+                
+                if (objStart !== -1 && objEnd !== -1) {
+                    jsonStr = text.substring(objStart, objEnd + 1);
+                }
+                
+                jsonStr = jsonStr.replace(/```json/g, '').replace(/```/g, '').trim();
+                return JSON.parse(jsonStr);
+
+            } catch (error) {
+                console.error("AI Rewrite Error:", error);
+                throw new Error("AI 回應格式錯誤 (Parsing Failed)");
+            }
+        };
+
+        // --- DYNAMIC MOCK ENGINE (Context-Aware + Pro Visuals) ---
+        const generateMockBlessing = (formData, index) => {
+            const { recipient_role, occasion, recipient_name, signature, context_notes, style } = formData;
+            const name = recipient_name || (recipient_role === "長輩" ? "長輩" : "您");
+            const sign = signature && signature !== "不落款" ? `\n\n${signature}` : "";
+            const context = context_notes || "";
+            
+            // 1. Detect Context Intent
+            const isReturn = /回國|回來|抵達|back|return|landing|home/.test(context.toLowerCase());
+            const isSick = /生病|手術|住院|不舒服|sick|surgery|recovery/.test(context.toLowerCase());
+            const isOpening = occasion.includes("開業") || /開業|新店|open/.test(context.toLowerCase());
+            const isBirthday = occasion.includes("生日") && !isReturn && !isSick;
+
+            let templates = [];
+            
+            // 2. Context-Specific Templates
+            if (isReturn) {
+                templates = [
+                {
+                    msg: `${name}，歡迎回家！\n這趟旅程一定很精彩吧？但外面的世界再大，終究不如家裡的床踏實。辛苦了，先別急著整理行李，好好睡個覺，調回這裡的時區。期待聽你分享那些路上的風景。${sign}`,
+                    en: `Welcome home, ${name}! The world is vast and exciting, but nothing beats the comfort of your own bed. Rest well and settle back into your timezone. Can't wait to hear your stories!`,
+                    img: `【歸屬感】玄關處隨意擺放著一個貼滿旅行貼紙的行李箱，室內透出溫暖的 3000K 黃色燈光，背景是模糊的客廳沙發，營造極致的放鬆氛圍。光影：室內柔光，強調家的溫度。風格：Kinfolk 生活風格攝影，低對比度，柯達 Portra 400 膠片質感。參數：無文字，9:16比例，8k畫質，35mm鏡頭。`
+                },
+                {
+                    msg: `${name}，終於盼到你回來了。\n踏上熟悉的土地，空氣是不是特別親切？這幾天把行程排空，給自己一點時間「登陸」。願這裡的溫暖，能接住你旅途的疲憊。${sign}`,
+                    en: `So glad you're back, ${name}. Doesn't the air here smell familiar? Clear your schedule and let yourself "land" properly. May the warmth of home catch your travel weariness.`,
+                    img: `【城市微光】黃昏時分的城市天際線，透過飛機窗戶拍攝，窗戶上有凝結的水珠，遠處是熟悉的城市燈火初上。光影：藍調時刻 (Blue Hour) 與城市暖光的冷暖對比。風格：電影過場鏡頭 (Establishing Shot)，情緒感強烈。參數：無文字，9:16比例，8k畫質，F2.8光圈。`
+                }
+                ];
+            } else if (isSick) {
+                templates = [
+                {
+                    msg: `${name}，辛苦了。\n聽到消息有點擔心，但相信你一定能挺過去。現在是身體在提醒你要休息了，就像冬天的樹木一樣，安靜地積蓄力量，等待春暖花開。${sign}`,
+                    en: `Take care, ${name}. Was worried to hear the news, but I know you're strong. Listen to your body and rest like a winter tree awaiting spring.`,
+                    img: `【生命力】泥土中鑽出的嫩綠幼苗，沐浴在清晨柔和的側逆光中，周圍有晶瑩剔透的露珠，背景呈現奶油般化開的散景 (Bokeh)。光影：丁達爾效應 (Tyndall Effect) 穿透樹林。風格：國家地理雜誌微距攝影，清新自然，高飽和度綠色調。參數：無文字，9:16比例，8k畫質，100mm微距鏡。`
+                },
+                {
+                    msg: `${name}，請務必寬心養病。\n工作的事先放一邊，現在你是最重要的。願這段靜養的時光，能讓你的身心都重新開機。${sign}`,
+                    en: `Please focus on recovery, ${name}. Put work aside, you matter most. May this rest period be a full reboot for your body and soul.`,
+                    img: `【療癒氛圍】室內一角，白色窗紗隨風輕飄，窗台上一盆靜靜生長的龜背芋，陽光在地板上投下斑駁的光影。光影：高明度 (High Key) 採光，潔淨透亮。風格：北歐極簡風 (Scandi Style)，空氣感攝影，寧靜致遠。參數：無文字，9:16比例，8k畫質，50mm標準鏡。`
+                }
+                ];
+            } else if (isOpening) {
+                templates = [
+                {
+                    msg: `${name}，恭喜圓夢！\n這間店真的很有你的風格，每一個細節都看得到用心。祝開幕大吉，讓這份熱情像咖啡香一樣，飄得又遠又久。${sign}`,
+                    en: `Congratulations on your dream, ${name}! The shop screams your style. Wishing you a grand opening! May your passion spread like the aroma of coffee.`,
+                    img: `【商業特寫】特寫鏡頭捕捉一杯拉花精緻的拿鐵與剛出爐的甜點，背景是模糊的店鋪環境與溫暖的愛迪生燈泡。光影：側光強調食物質感與立體感。風格：美食雜誌 (Food Typography) 攝影，溫暖色調，細膩銳利。參數：無文字，9:16比例，8k畫質，85mm人像鏡。`
+                },
+                {
+                    msg: `${name}，祝賀開業！\n這一步走來不容易，但我相信你的實力。願事業如旭日東昇，光芒萬丈，成為業界的標竿！${sign}`,
+                    en: `Congrats on the opening, ${name}! It hasn't been easy, but I believe in you. May your business rise like the morning sun!`,
+                    img: `【輝煌願景】仰視角拍攝一座現代化的玻璃帷幕建築，金色的朝陽從建築後方升起，產生耀眼的星芒 (Sunstar)，藍天白雲倒映在玻璃上。光影：強烈對比，高光溢出。風格：商業建築攝影，冷暖對比，科技感。參數：無文字，9:16比例，8k畫質，廣角鏡頭。`
+                }
+                ];
+            } else if (isBirthday) {
+                templates = [
+                {
+                    msg: `${name}，生日快樂！\n${context ? `知道你最近${context}，` : ""}願新的一歲，日子像晨光一樣溫暖明亮，心情像花朵一樣自在綻放。${sign}`,
+                    en: `Happy Birthday, ${name}! ${context ? `Knowing ${context}, ` : ""}may your year be as warm as morning light and bloom freely like a flower.`,
+                    img: `【溫馨慶祝】一張原木紋理的桌子上，擺放著一個簡約的手作蛋糕，插著一支燃燒的金色細蠟燭，周圍散落著乾燥花瓣。光影：燭光與自然光的混合光，溫暖柔和。風格：日系生活風格 (Lifestyle)，低飽和度，膠片顆粒感。參數：無文字，9:16比例，8k畫質。`
+                },
+                {
+                    msg: `${name}，祝您生辰吉樂。\n願歲月不負，時光溫柔，如松間明月，清朗而自在。願您在新的旅程中，繼續書寫精彩篇章。${sign}`,
+                    en: `Wishing you a joyous birthday, ${name}. May time be gentle, like a bright moon among pines—clear and free.`,
+                    img: `【東方美學】深邃的夜空中掛著一輪明月，前景是蒼勁有力的松枝剪影，畫面大量留白。光影：月光下的冷調藍色，松針邊緣帶有銀色輪廓光。風格：水墨畫與現代攝影結合，極簡構圖，意境高遠。參數：無文字，9:16比例，8k畫質。`
+                }
+                ];
+            } else {
+                templates = [
+                {
+                    msg: `${name}，${occasion}順心！\n${context ? `關於${context}，` : ""}願生活中的小確幸，像夜空中的繁星，雖然微小，卻能照亮你的整片天空。${sign}`,
+                    en: `Happy ${occasion}, ${name}! ${context ? `Regarding ${context}, ` : ""}may life's little joys light up your sky like stars.`,
+                    img: `【夢幻星空】無光害的高山之上，壯麗的銀河橫跨天際，繁星點點，地景是黑色的山巒剪影。光影：長時間曝光捕捉微弱星光，色彩呈現深紫與靛藍的漸層。風格：國家地理雜誌天文攝影，壯闊感。參數：無文字，9:16比例，8k畫質。`
+                }
+                ];
+            }
+
+            const selection = templates[index % templates.length];
+
+            return {
+                id: `bi_${Date.now()}_${index}`,
+                variant: "context_aware",
+                message: selection.msg,
+                en_message: selection.en,
+                image_prompt: selection.img,
+                short_1line: selection.msg.substring(0, 30) + "...",
+                emoji_suggestion: ["✨", "🌿", "🙏"],
+                hashtags: ["#祝福", `#${occasion}`],
+                risk_flags: [],
+                use_case: [formData.channel, occasion],
+                tags: [occasion, style, "SmartContext"],
+                is_favorite: false
+            };
+        };
+
+        // --- Components ---
+
+        const SidebarItem = ({ icon: Icon, label, active, onClick }) => (
+        <button
+            onClick={onClick}
+            className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+            active 
+                ? 'bg-slate-800 text-white shadow-lg border-l-4 border-emerald-500' 
+                : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+            }`}
+        >
+            <Icon size={20} />
+            <span className="font-medium">{label}</span>
+        </button>
+        );
+
+        const StepIndicator = ({ number, title, active, completed }) => (
+        <div className={`flex items-center space-x-2 ${active ? 'text-emerald-600' : completed ? 'text-slate-400' : 'text-slate-400'}`}>
+            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border ${
+            active ? 'border-emerald-600 bg-emerald-100 text-emerald-800' : completed ? 'bg-slate-200 border-slate-200 text-slate-500' : 'border-slate-300 text-slate-400'
+            }`}>
+            {completed ? <Check size={14} /> : number}
+            </div>
+            <span className={`text-sm font-medium ${active ? 'text-slate-900' : ''}`}>{title}</span>
+        </div>
+        );
+
+        const BlessingCard = ({ item, onRewrite, onFavorite, readOnly = false }) => {
+            const emojis = Array.isArray(item.emoji_suggestion) ? item.emoji_suggestion : [];
+            const safeTags = Array.isArray(item.tags) ? item.tags : [];
+            const riskFlags = Array.isArray(item.risk_flags) ? item.risk_flags : [];
+            const messageText = item.message ? String(item.message) : '';
+            const enMessageText = item.en_message ? String(item.en_message) : null;
+            const imagePromptText = item.image_prompt ? String(item.image_prompt) : null;
+            const shortText = item.short_1line ? String(item.short_1line) : '';
+
+            return (
+                <div className="bg-white rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow border border-slate-100 relative group flex flex-col h-full animate-fadeIn">
+                <div className="flex justify-between items-start mb-4">
+                    <div className="flex gap-2">
+                    <span className="text-xs font-bold px-2 py-1 rounded bg-slate-100 text-slate-600 uppercase tracking-wide">
+                        {item.variant?.replace('_', ' ') || 'Standard'}
+                    </span>
+                    {riskFlags.length > 0 && (
+                        <span className="text-xs font-bold px-2 py-1 rounded bg-emerald-50 text-emerald-600 flex items-center gap-1">
+                        <ShieldCheck size={12}/> 已優化
+                        </span>
+                    )}
+                    </div>
+                    <div className={`flex space-x-1 transition-opacity ${readOnly ? '' : 'opacity-0 group-hover:opacity-100'}`}>
+                    <button 
+                        onClick={() => onFavorite && onFavorite(item.id)} 
+                        className={`p-1.5 rounded hover:bg-slate-100 ${item.is_favorite ? 'text-yellow-400' : 'text-slate-400'}`}
+                        title={item.is_favorite ? "取消收藏" : "收藏"}
+                    >
+                        <Star size={16} fill={item.is_favorite ? "currentColor" : "none"} />
+                    </button>
+                    {!readOnly && (
+                        <>
+                        <button onClick={() => onRewrite && onRewrite(item)} className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700" title="改寫">
+                            <Edit3 size={16} />
+                        </button>
+                        <button 
+                            onClick={() => copyToClipboard(messageText)}
+                            className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+                            title="複製全文"
+                        >
+                            <Copy size={16} />
+                        </button>
+                        </>
+                    )}
+                    </div>
+                </div>
+                
+                <div className="mb-4 flex-1">
+                    <div className="text-lg text-slate-800 mb-4 leading-relaxed whitespace-pre-wrap font-sans">{messageText}</div>
+                    
+                    {enMessageText && (
+                    <div className="mb-4 pl-3 border-l-2 border-slate-200 group/en">
+                        <div className="flex justify-between items-start">
+                        <p className="text-sm text-slate-500 font-serif italic leading-relaxed">{enMessageText}</p>
+                        <button 
+                            onClick={() => copyToClipboard(enMessageText)}
+                            className="ml-2 p-1 text-slate-300 hover:text-emerald-600 transition-colors opacity-0 group-hover/en:opacity-100"
+                            title="複製英文"
+                        >
+                            <Copy size={12}/>
+                        </button>
+                        </div>
+                    </div>
+                    )}
+
+                    {imagePromptText && (
+                    <div className="mb-4 bg-gradient-to-r from-indigo-50 to-slate-50 border border-indigo-100 rounded-lg p-4 group/img">
+                        <div className="flex justify-between items-center mb-2">
+                        <span className="text-[10px] text-indigo-600 uppercase font-bold flex items-center gap-1">
+                            <Palette size={12} /> Nano Banana Pro 視覺指令 (9:16)
+                        </span>
+                        <button 
+                            onClick={() => copyToClipboard(imagePromptText)}
+                            className="text-indigo-400 hover:text-indigo-700 transition-colors bg-white p-1 rounded shadow-sm"
+                            title="複製提示詞"
+                        >
+                            <Copy size={14}/>
+                        </button>
+                        </div>
+                        <p className="text-xs text-indigo-900 leading-relaxed font-mono opacity-90 text-justify">
+                        {imagePromptText}
+                        </p>
+                    </div>
+                    )}
+
+                    <div className="bg-slate-50 rounded-lg p-3 border border-slate-100">
+                    <div className="text-[10px] text-slate-400 uppercase font-bold mb-1 flex justify-between">
+                        <span>1行短版 (Short Ver.)</span>
+                        <button 
+                            onClick={() => copyToClipboard(shortText)}
+                            className="hover:text-emerald-600 transition-colors"
+                        >
+                        <Copy size={12}/>
+                        </button>
+                    </div>
+                    <p className="text-sm text-slate-600">{shortText}</p>
+                    </div>
+                </div>
+
+                <div className="pt-3 mt-auto border-t border-slate-50 flex justify-between items-center">
+                    <div className="flex gap-2 text-lg cursor-pointer">
+                    {emojis.map((e, i) => (
+                        <span key={i} onClick={() => copyToClipboard(e)} title="點擊複製" className="hover:scale-125 transition-transform">{e}</span>
+                    ))}
+                    </div>
+                    <div className="flex gap-1">
+                    {safeTags.slice(0, 2).map((tag, idx) => (
+                        <span key={idx} className="text-[10px] text-slate-400 bg-slate-50 px-2 py-0.5 rounded">#{tag}</span>
+                    ))}
+                    {enMessageText && <span className="text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded flex items-center gap-1"><Globe size={8}/> EN</span>}
+                    {imagePromptText && <span className="text-[10px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded flex items-center gap-1"><ImageIcon size={8}/> PRO</span>}
+                    </div>
+                </div>
+                </div>
+            );
+        };
+
+        // --- Main App ---
+
+        const BlessingOS = () => {
+            const [activePage, setActivePage] = useState('dashboard');
+            const [activeTab, setActiveTab] = useState('cards');
+            const [isGenerating, setIsGenerating] = useState(false);
+            
+            // Persistence
+            const [libraryItems, setLibraryItems] = useState(() => {
+                const saved = localStorage.getItem('blessing_library');
+                if (!saved) return MASTERPIECE_LIBRARY;
+                const parsed = JSON.parse(saved);
+                return parsed.length > 0 ? parsed : MASTERPIECE_LIBRARY;
+            });
+            
+            const [userPresets, setUserPresets] = useState(() => {
+                const saved = localStorage.getItem('blessing_presets');
+                return saved ? JSON.parse(saved) : DEFAULT_PRESETS;
+            });
+            
+            const [apiKey, setApiKey] = useState(() => {
+                return localStorage.getItem('blessing_api_key') || '';
+            });
+
+            const [generatedPack, setGeneratedPack] = useState(null);
+
+            const [formData, setFormData] = useState({
+                recipient_role: '朋友',
+                relationship_level: 4,
+                recipient_name: '',
+                channel: 'LINE訊息',
+                occasion: '生日',
+                goal: '祝福',
+                emotion_tone: '溫暖',
+                context_notes: '',
+                style: '溫暖家常',
+                length: '標準（3–5行）',
+                no_go: ['不油膩誇張', '不雞湯'],
+                output_count: 5,
+                signature: '不落款'
+            });
+
+            const [rewriteModalOpen, setRewriteModalOpen] = useState(false);
+            const [editingItem, setEditingItem] = useState(null);
+            const [rewriteDirection, setRewriteDirection] = useState('');
+            const [isRewriting, setIsRewriting] = useState(false);
+            const [libraryFilter, setLibraryFilter] = useState('all');
+
+            useEffect(() => localStorage.setItem('blessing_library', JSON.stringify(libraryItems)), [libraryItems]);
+            useEffect(() => localStorage.setItem('blessing_presets', JSON.stringify(userPresets)), [userPresets]);
+            useEffect(() => localStorage.setItem('blessing_api_key', apiKey), [apiKey]);
+
+            const handlePresetClick = (preset) => {
+                setFormData(prev => ({ ...prev, ...preset.formData }));
+                setActivePage('generate');
+            };
+
+            const handleAddPreset = () => {
+                const name = window.prompt("請為新模板命名：", "我的自訂模板");
+                if (!name) return;
+                const desc = window.prompt("請輸入簡短描述（選填）：", "例如：適合給老同學");
+                
+                const newPreset = {
+                id: `preset_${Date.now()}`,
+                name,
+                desc: desc || "自訂模板",
+                formData: { ...formData }
+                };
+                
+                setUserPresets([newPreset, ...userPresets]);
+                alert("✨ 模板已新增成功！");
+            };
+
+            const handleDeletePreset = (id) => {
+                if (window.confirm("確定要刪除此模板嗎？")) {
+                setUserPresets(userPresets.filter(p => p.id !== id));
+                }
+            };
+
+            const handleResetLibrary = () => {
+                if (window.confirm("確定要重置祝福庫嗎？這將刪除所有自訂收藏，並恢復為「黃金範例」狀態。")) {
+                setLibraryItems(MASTERPIECE_LIBRARY);
+                alert("✅ 已恢復為大師級範例資料！");
+                }
+            };
+
+            const handleGenerate = async () => {
+                if (!formData.recipient_role || !formData.occasion) {
+                alert("請至少選擇「對象」與「情境」！");
+                return;
+                }
+                
+                setIsGenerating(true);
+                try {
+                let items = [];
+                if (apiKey) {
+                    const apiItems = await callGeminiAPI(apiKey, formData);
+                    items = apiItems.map((item, i) => ({
+                    id: `bi_${Date.now()}_${i}`,
+                    variant: item.variant || 'standard',
+                    message: item.message,
+                    en_message: item.en_message || '',
+                    image_prompt: item.image_prompt || '',
+                    short_1line: item.short_1line,
+                    emoji_suggestion: Array.isArray(item.emoji_suggestion) ? item.emoji_suggestion : [],
+                    hashtags: Array.isArray(item.hashtags) ? item.hashtags : [],
+                    risk_flags: Array.isArray(item.risk_flags) ? item.risk_flags : [],
+                    use_case: [formData.channel, formData.occasion],
+                    tags: [formData.occasion, formData.recipient_role, formData.style],
+                    is_favorite: false,
+                    created_at: new Date().toLocaleDateString()
+                    }));
+                } else {
+                    await new Promise(r => setTimeout(r, 1500));
+                    for(let i=0; i<formData.output_count; i++) {
+                    items.push(generateMockBlessing(formData, i));
+                    }
+                }
+
+                setGeneratedPack({
+                    id: `bp_${Date.now()}`,
+                    created_at: new Date().toISOString(),
+                    inputs: formData,
+                    items: items
+                });
+                setActiveTab('cards');
+
+                } catch (e) {
+                console.error("Generating Error", e);
+                alert("生成失敗: " + e.message);
+                } finally {
+                setIsGenerating(false);
+                }
+            };
+
+            const handleRewrite = async () => {
+                if (!rewriteDirection) return;
+                setIsRewriting(true);
+                try {
+                let newItemData;
+                if (apiKey) {
+                    newItemData = await callGeminiRewrite(apiKey, editingItem, rewriteDirection, formData.no_go);
+                } else {
+                    await new Promise(r => setTimeout(r, 1000));
+                    newItemData = {
+                    message: `(改寫：${rewriteDirection}) ${editingItem.message}`,
+                    en_message: `(Rewritten: ${rewriteDirection}) ${editingItem.en_message}`,
+                    image_prompt: editingItem.image_prompt, // Keep original image prompt
+                    short_1line: `(改寫) ${editingItem.short_1line}`,
+                    emoji_suggestion: editingItem.emoji_suggestion
+                    };
+                }
+                
+                const updatedItems = generatedPack.items.map(item => 
+                    item.id === editingItem.id ? { ...item, ...newItemData } : item
+                );
+                setGeneratedPack({ ...generatedPack, items: updatedItems });
+                setRewriteModalOpen(false);
+
+                } catch (e) {
+                alert("改寫失敗");
+                } finally {
+                setIsRewriting(false);
+                }
+            };
+
+            const toggleFavorite = (id) => {
+                if (generatedPack && generatedPack.items.some(i => i.id === id)) {
+                const target = generatedPack.items.find(i => i.id === id);
+                const isFav = !target.is_favorite;
+                const newItems = generatedPack.items.map(i => i.id === id ? {...i, is_favorite: isFav} : i);
+                setGeneratedPack({...generatedPack, items: newItems});
+                
+                if (isFav) {
+                    if (!libraryItems.find(i => i.id === id)) setLibraryItems([ ...libraryItems, {...target, is_favorite: true} ]);
+                } else {
+                    setLibraryItems(libraryItems.filter(i => i.id !== id));
+                }
+                } else {
+                setLibraryItems(libraryItems.filter(i => i.id !== id));
+                }
+            };
+
+            const deleteFromLibrary = (id) => {
+                if(window.confirm("確定刪除此收藏？")) {
+                setLibraryItems(libraryItems.filter(i => i.id !== id));
+                }
+            };
+
+            const handleExportWord = () => {
+                if (!generatedPack) return;
+
+                const title = `BlessingOS_${generatedPack.inputs.occasion}_${new Date().toISOString().slice(0,10)}`;
+                
+                let htmlContent = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head>
+                    <meta charset="utf-8">
+                    <title>${title}</title>
+                    <style>
+                    body { font-family: "Microsoft JhengHei", sans-serif; line-height: 1.5; }
+                    h1 { color: #047857; text-align: center; }
+                    h2 { color: #334155; border-bottom: 2px solid #059669; padding-bottom: 5px; margin-top: 30px; }
+                    .meta { color: #64748b; font-size: 0.9em; margin-bottom: 20px; background-color: #f8fafc; padding: 15px; border-radius: 8px; }
+                    .section { margin-bottom: 40px; page-break-inside: avoid; }
+                    .message { font-size: 14pt; color: #1e293b; margin-bottom: 15px; white-space: pre-wrap; }
+                    .en { font-style: italic; color: #475569; margin: 10px 0; border-left: 3px solid #cbd5e1; padding-left: 10px; }
+                    .img-prompt { background-color: #f1f5f9; padding: 15px; color: #4338ca; font-family: monospace; font-size: 0.9em; border: 1px solid #e0e7ff; border-radius: 5px; margin-top: 15px; }
+                    .short { color: #059669; font-weight: bold; margin-top: 15px; font-size: 1.1em; }
+                    .footer { text-align: center; color: #94a3b8; font-size: 0.8em; margin-top: 50px; border-top: 1px solid #e2e8f0; padding-top: 20px; }
+                    </style>
+                </head>
+                <body>
+                    <h1>BlessingOS 祝福語生成報告</h1>
+                    <div class="meta">
+                    <p><strong>對象：</strong>${generatedPack.inputs.recipient_role} (${generatedPack.inputs.recipient_name || '未指定'})</p>
+                    <p><strong>情境：</strong>${generatedPack.inputs.occasion}</p>
+                    <p><strong>關鍵備註：</strong>${generatedPack.inputs.context_notes || '無'}</p>
+                    <p><strong>風格：</strong>${generatedPack.inputs.style}</p>
+                    <p><strong>生成時間：</strong>${new Date(generatedPack.created_at).toLocaleString()}</p>
+                    </div>
+                    <hr/>
+                `;
+
+                generatedPack.items.forEach((item, index) => {
+                htmlContent += `
+                    <div class="section">
+                    <h2>選項 ${index + 1}</h2>
+                    <div class="message">${item.message}</div>
+                    ${item.en_message ? `<div class="en">${item.en_message}</div>` : ''}
+                    
+                    <div class="img-prompt">
+                        <strong>🎨 Nano Banana Pro 視覺指令 (9:16):</strong><br/>
+                        ${item.image_prompt || '無'}
+                    </div>
+                    
+                    <p class="short">✨ 一行短版：${item.short_1line}</p>
+                    </div>
+                `;
+                });
+
+                htmlContent += `
+                    <div class="footer">Generated by BlessingOS™</div>
+                </body>
+                </html>
+                `;
+
+                const blob = new Blob([htmlContent], { type: 'application/msword' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `${title}.doc`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            };
+
+            const renderContent = () => {
+                switch (activePage) {
+                case 'dashboard':
+                    return (
+                    <div className="p-8 max-w-6xl mx-auto animate-fadeIn">
+                        <header className="mb-10">
+                        <h1 className="text-3xl font-bold text-slate-900 mb-2">祝福語BlessingOS™ 儀表板</h1>
+                        <p className="text-slate-500">關係 × 情境 × 溫度｜為您打造最得體的祝福</p>
+                        </header>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                        {userPresets.slice(0, 4).map(preset => (
+                            <div key={preset.id} onClick={() => handlePresetClick(preset)} className="bg-white p-5 rounded-xl border border-slate-100 shadow-sm hover:shadow-md cursor-pointer transition-all group hover:-translate-y-1">
+                            <div className="flex justify-between items-start mb-3">
+                                <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                                    {preset.name.includes("生日") ? <Gift size={20}/> : preset.name.includes("升遷") ? <Briefcase size={20}/> : <Sparkles size={20}/>}
+                                </div>
+                                <ChevronRight size={16} className="text-slate-300 group-hover:text-emerald-500"/>
+                            </div>
+                            <h3 className="font-bold text-slate-800 mb-1">{preset.name}</h3>
+                            <p className="text-xs text-slate-500 line-clamp-2">{preset.desc}</p>
+                            </div>
+                        ))}
+                        </div>
+                        <h2 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2"><Star size={18} className="text-yellow-500"/> 最近收藏</h2>
+                        <div className="bg-white rounded-xl border border-slate-200 p-6 min-h-[100px]">
+                        {libraryItems.length === 0 ? (
+                            <div className="text-center text-slate-400 py-4">尚無收藏，去生成一些祝福吧！</div>
+                        ) : (
+                            <div className="space-y-3">
+                            {libraryItems.slice(0, 3).map(item => (
+                                <div key={item.id} className="flex justify-between items-center border-b border-slate-50 pb-3">
+                                    <div className="flex-1">
+                                    <p className="text-sm text-slate-800 truncate w-3/4">{item.short_1line || item.message}</p>
+                                    <div className="flex gap-2 mt-1">
+                                        {item.tags.map(t => <span key={t} className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">{t}</span>)}
+                                    </div>
+                                    </div>
+                                    <button onClick={() => copyToClipboard(item.message)} className="p-2 hover:bg-slate-100 rounded-lg text-slate-400"><Copy size={16}/></button>
+                                </div>
+                            ))}
+                            </div>
+                        )}
+                        </div>
+                    </div>
+                    );
+                
+                case 'generate':
+                    return (
+                    <div className="flex h-full">
+                        <div className="w-1/3 border-r border-slate-200 bg-white overflow-y-auto p-6 scrollbar-hide">
+                        <div className="mb-6 flex justify-between items-center">
+                            <h2 className="text-xl font-bold text-slate-800">生成祝福包</h2>
+                            <button onClick={() => setFormData({ ...formData, context_notes: '', recipient_name: '' })} className="text-xs text-slate-400 hover:text-emerald-600">重置</button>
+                        </div>
+                        <div className="space-y-8 pb-20">
+                            <div className="space-y-4">
+                            <div className="flex items-center justify-between"><StepIndicator number="1" title="對象與關係" active={true} /></div>
+                            <div className="pl-8 space-y-4">
+                                <div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">對象角色 *</label><select className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm" value={formData.recipient_role} onChange={e => setFormData({...formData, recipient_role: e.target.value})}>{RECIPIENT_ROLES.map(r => <option key={r} value={r}>{r}</option>)}</select></div>
+                                <div className="grid grid-cols-2 gap-3"><div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">稱呼 (選填)</label><input type="text" placeholder="如: 王姐" className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm" value={formData.recipient_name} onChange={e => setFormData({...formData, recipient_name: e.target.value})}/></div><div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">親密程度 {formData.relationship_level}</label><input type="range" min="1" max="5" className="w-full accent-emerald-600 mt-3" value={formData.relationship_level} onChange={e => setFormData({...formData, relationship_level: parseInt(e.target.value)})}/></div></div>
+                                <div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">發送管道 *</label><select className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm" value={formData.channel} onChange={e => setFormData({...formData, channel: e.target.value})}>{CHANNELS.map(c => <option key={c} value={c}>{c}</option>)}</select></div>
+                            </div>
+                            </div>
+                            <div className="space-y-4">
+                            <div className="flex items-center justify-between"><StepIndicator number="2" title="情境與目的" active={true} /></div>
+                            <div className="pl-8 space-y-4">
+                                <div className="grid grid-cols-2 gap-3"><div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">事件情境 *</label><select className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm" value={formData.occasion} onChange={e => setFormData({...formData, occasion: e.target.value})}>{OCCASIONS.map(o => <option key={o} value={o}>{o}</option>)}</select></div><div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">主要目的</label><select className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm" value={formData.goal} onChange={e => setFormData({...formData, goal: e.target.value})}>{GOALS.map(g => <option key={g} value={g}>{g}</option>)}</select></div></div>
+                                <div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">補充背景 (Context)</label><textarea rows="2" placeholder="如: 剛做完手術、準備考研究所..." className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm resize-none" value={formData.context_notes} onChange={e => setFormData({...formData, context_notes: e.target.value})}/></div>
+                            </div>
+                            </div>
+                            <div className="space-y-4">
+                            <div className="flex items-center justify-between"><StepIndicator number="3" title="語氣與禁區" active={true} /></div>
+                            <div className="pl-8 space-y-4">
+                                <div className="grid grid-cols-2 gap-3"><div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">風格</label><select className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm" value={formData.style} onChange={e => setFormData({...formData, style: e.target.value})}>{STYLES.map(s => <option key={s} value={s}>{s}</option>)}</select></div><div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">長度</label><select className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm" value={formData.length} onChange={e => setFormData({...formData, length: e.target.value})}>{LENGTHS.map(l => <option key={l} value={l}>{l}</option>)}</select></div></div>
+                                <div><label className="block text-xs font-bold text-slate-500 mb-2 uppercase">避雷區 (NO-GOs)</label><div className="flex flex-wrap gap-2">{NO_GOS.map(ng => (<button key={ng} onClick={() => {const newNos = formData.no_go.includes(ng) ? formData.no_go.filter(x => x !== ng) : [...formData.no_go, ng];setFormData({...formData, no_go: newNos});}} className={`text-[10px] px-2 py-1 rounded border transition-colors ${formData.no_go.includes(ng) ? 'bg-red-50 border-red-200 text-red-600' : 'bg-white border-slate-200 text-slate-400'}`}>{ng}</button>))}</div></div>
+                                <div><label className="block text-xs font-bold text-slate-500 mb-1 uppercase">落款</label><select className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm" value={formData.signature} onChange={e => setFormData({...formData, signature: e.target.value})}><option value="不落款">不落款</option><option value="TONY老師">TONY老師</option><option value="公司名">公司名</option></select></div>
+                            </div>
+                            </div>
+                            <button onClick={handleGenerate} disabled={isGenerating} className="w-full bg-slate-900 hover:bg-emerald-600 text-white font-bold py-4 rounded-xl shadow-lg transform transition-all active:scale-95 flex items-center justify-center space-x-2">{isGenerating ? <Loader2 className="animate-spin"/> : <><Sparkles size={18} /><span>生成祝福包</span></>}</button>
+                        </div>
+                        </div>
+                        <div className="w-2/3 bg-slate-50 flex flex-col h-full overflow-hidden">
+                        {!generatedPack && !isGenerating ? (
+                            <div className="h-full flex flex-col items-center justify-center text-slate-400"><Heart size={48} className="mb-4 text-slate-200" /><p>等待輸入...</p><p className="text-xs mt-2">請設定左側條件以開始生成</p></div>
+                        ) : isGenerating ? (
+                            <div className="h-full flex flex-col items-center justify-center space-y-4"><Loader2 size={32} className="text-emerald-500 animate-spin" /><p className="text-slate-500 font-medium">TONY 正在斟酌最得體的用詞...</p></div>
+                        ) : (
+                            <>
+                            <div className="bg-white border-b border-slate-200 px-6 py-3 flex justify-between items-center shadow-sm z-10">
+                                <div className="flex bg-slate-100 p-1 rounded-lg gap-2">
+                                <button onClick={() => setActiveTab('cards')} className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${activeTab === 'cards' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}>祝福卡片</button>
+                                <button onClick={() => setActiveTab('export')} className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${activeTab === 'export' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}>匯出</button>
+                                </div>
+                                <div className="text-xs text-slate-400">ID: {generatedPack.id.split('_')[1]}</div>
+                            </div>
+                            <div className="flex-1 overflow-y-auto p-8">
+                                {activeTab === 'cards' && (
+                                <div className="columns-1 md:columns-2 gap-6 space-y-6">
+                                    {generatedPack.items.map(item => (
+                                    <div key={item.id} className="break-inside-avoid">
+                                        <BlessingCard item={item} onFavorite={toggleFavorite} onRewrite={() => { setEditingItem(item); setRewriteModalOpen(true); }}/>
+                                    </div>
+                                    ))}
+                                </div>
+                                )}
+                                {activeTab === 'export' && (
+                                <div className="max-w-2xl mx-auto bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                                    <h3 className="font-bold text-slate-800 mb-4 flex justify-between items-center">
+                                    <span>Export</span>
+                                    <button onClick={handleExportWord} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors"><FileDown size={16} /> 匯出 Word (.doc)</button>
+                                    </h3>
+                                    <pre className="bg-slate-900 text-slate-300 p-4 rounded-lg text-sm overflow-x-auto font-mono whitespace-pre-wrap">{`# BlessingPack: ${generatedPack.inputs.occasion}\n\n${generatedPack.items.map((item, i) => `## ${i+1}. [${item.variant}]\n${item.message}\n> EN: ${item.en_message || 'N/A'}\n> IMG: ${item.image_prompt || 'N/A'}\nShort: ${item.short_1line}\n---`).join('')}`}</pre>
+                                    <button onClick={() => copyToClipboard(JSON.stringify(generatedPack, null, 2))} className="mt-4 text-emerald-600 text-sm font-bold hover:underline">複製完整 JSON 結構</button>
+                                </div>
+                                )}
+                            </div>
+                            </>
+                        )}
+                        </div>
+                    </div>
+                    );
+                
+                case 'templates':
+                    return (
+                    <div className="p-8 max-w-5xl mx-auto h-full overflow-y-auto">
+                        <header className="mb-10 flex justify-between items-center"><div><h1 className="text-3xl font-bold text-slate-900 mb-2">模板庫 (Templates)</h1><p className="text-slate-500">管理您的常用情境與設定。</p></div><button onClick={handleAddPreset} className="bg-emerald-600 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 hover:bg-emerald-700 transition-colors shadow-lg"><Plus size={18} /><span>新增目前設定為模板</span></button></header>
+                        <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 mb-8 flex items-start gap-4"><div className="bg-blue-100 p-2 rounded-full text-blue-600"><HelpCircle size={20} /></div><div><h3 className="font-bold text-blue-800 text-sm mb-1">💡 如何建立專屬模板？</h3><p className="text-sm text-blue-700 leading-relaxed">1. 先前往 <strong className="cursor-pointer underline" onClick={() => setActivePage('generate')}>「生成祝福」</strong> 頁面。<br/>2. 設定好您喜歡的參數。<br/>3. 回到此頁面，點擊右上角的 <strong>「+ 新增目前設定為模板」</strong>。</p></div></div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {userPresets.map(preset => (
+                            <div key={preset.id} className="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-lg transition-all group relative flex flex-col h-full">
+                            <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity"><button onClick={() => handleDeletePreset(preset.id)} className="bg-white text-slate-400 hover:text-red-500 p-2 rounded-lg border border-slate-100 shadow-sm" title="刪除模板"><Trash2 size={16}/></button><button onClick={() => handlePresetClick(preset)} className="bg-emerald-600 text-white p-2 rounded-lg shadow-lg hover:bg-emerald-700" title="立即套用"><MousePointerClick size={16}/></button></div>
+                            <div className="mb-4"><div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 mb-3">{preset.name.includes("生日") ? <Gift size={20}/> : <Sparkles size={20}/>}</div><h3 className="font-bold text-slate-800 mb-1 text-lg">{preset.name}</h3><p className="text-slate-500 text-sm h-10 line-clamp-2">{preset.desc}</p></div>
+                            <div className="mt-auto pt-4 border-t border-slate-50 flex flex-wrap gap-2"><span className="text-[10px] bg-slate-50 text-slate-500 px-2 py-1 rounded border border-slate-100">{preset.formData.style}</span><span className="text-[10px] bg-slate-50 text-slate-500 px-2 py-1 rounded border border-slate-100">{preset.formData.occasion}</span></div>
+                            </div>
+                        ))}
+                        </div>
+                    </div>
+                    );
+                
+                case 'library':
+                    return (
+                    <div className="p-8 max-w-6xl mx-auto h-full overflow-y-auto">
+                        <header className="mb-10 flex justify-between items-end"><div><h1 className="text-3xl font-bold text-slate-900 mb-2">祝福庫 (Library)</h1><p className="text-slate-500">所有收藏的祝福語與圖片提示詞。</p></div><div className="flex gap-2"><button onClick={() => setLibraryFilter('all')} className={`px-3 py-1.5 rounded text-sm ${libraryFilter === 'all' ? 'bg-slate-800 text-white' : 'bg-white text-slate-500 border border-slate-200'}`}>全部</button><button onClick={() => setLibraryFilter('favorites')} className={`px-3 py-1.5 rounded text-sm flex items-center gap-1 ${libraryFilter === 'favorites' ? 'bg-yellow-500 text-white' : 'bg-white text-slate-500 border border-slate-200'}`}><Star size={12}/> 最愛</button></div></header>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-20">
+                        {libraryItems.filter(i => libraryFilter === 'all' || i.is_favorite).length === 0 ? (
+                            <div className="col-span-full text-center py-20 text-slate-400"><Library size={48} className="mx-auto mb-4 text-slate-200"/><p>目前沒有收藏的祝福。</p><p className="text-xs mt-2">請前往「生成祝福」頁面，或在設定中「重置載入範例」。</p></div>
+                        ) : (
+                            libraryItems.filter(i => libraryFilter === 'all' || i.is_favorite).map(item => (
+                                <div key={item.id} className="relative group">
+                                <BlessingCard item={item} onFavorite={() => toggleFavorite(item.id)} readOnly={true}/>
+                                <button onClick={() => deleteFromLibrary(item.id)} className="absolute top-2 right-2 p-2 bg-white shadow-md rounded-full text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity z-10" title="刪除"><Trash2 size={16} /></button>
+                                </div>
+                            ))
+                        )}
+                        </div>
+                    </div>
+                    );
+
+                case 'profile':
+                    return (
+                    <div className="p-8 max-w-5xl mx-auto h-full overflow-y-auto">
+                        <header className="mb-8 flex items-center gap-6"><img src={IMAGES.AVATAR} alt="Tony Avatar" className="w-24 h-24 rounded-full border-4 border-white shadow-lg" /><div><h1 className="text-3xl font-bold text-slate-900 mb-2">TONY 楊文澤</h1><p className="text-emerald-700 font-medium text-lg">資深數位行銷科技顧問 | 生成式 AI 創作者 | 創業導師</p><div className="flex gap-2 mt-3"><span className="text-xs bg-slate-200 text-slate-600 px-2 py-1 rounded">AI 導師</span><span className="text-xs bg-slate-200 text-slate-600 px-2 py-1 rounded">大學講師</span><span className="text-xs bg-slate-200 text-slate-600 px-2 py-1 rounded">品牌顧問</span></div></div></header>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm"><h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><GraduationCap className="text-emerald-600" size={20}/> 學歷背景</h3><ul className="space-y-3 text-slate-600 text-sm"><li className="flex items-center gap-2"><div className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>台大 EMBA 商學組</li><li className="flex items-center gap-2"><div className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>美國 Arizona State University 互動多媒體設計</li><li className="flex items-center gap-2"><div className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>北科大 工業設計</li></ul></div>
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm"><h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><Briefcase className="text-emerald-600" size={20}/> 現任職務</h3><ul className="space-y-3 text-slate-600 text-sm"><li className="flex items-center gap-2"><div className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>龍華科大 數位行銷講師</li><li className="flex items-center gap-2"><div className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>智策慧 品牌行銷科技顧問</li><li className="flex items-center gap-2"><div className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>企業生成式 AI 導入顧問</li></ul></div>
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm md:col-span-2"><h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><Award className="text-emerald-600" size={20}/> 重要經歷與里程碑</h3><div className="space-y-4 text-slate-600 text-sm"><div className="pl-2 border-l-2 border-slate-200 hover:border-emerald-400 transition-colors"><span className="font-bold text-slate-800 block mb-1 text-base">轉型創業</span>脈動心聯股份有限公司 創辦人暨執行長</div><div className="pl-2 border-l-2 border-slate-200 hover:border-emerald-400 transition-colors"><span className="font-bold text-slate-800 block mb-1 text-base">上市公司 14 年資歷</span>宏碁集團建碁 AOPEN (3046) 整合營銷處處長 / 全球品牌行銷總監 / 企業發言人</div><div className="pl-2 border-l-2 border-slate-200 hover:border-emerald-400 transition-colors"><span className="font-bold text-slate-800 block mb-1 text-base">產業領導</span>台灣數位看板多媒體聯盟 (DSMA) 副會長</div></div></div>
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm md:col-span-2"><h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><User className="text-emerald-600" size={20}/> 專家授課經歷</h3><div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-slate-600 text-sm"><ul className="space-y-2"><li className="flex items-start gap-2"><Check size={14} className="mt-1 text-emerald-500"/>CPC 生產力中心 經營管理顧問師班 講師 (多屆)</li><li className="flex items-start gap-2"><Check size={14} className="mt-1 text-emerald-500"/>台大 EMBA / 長榮 EMBA 業師</li><li className="flex items-start gap-2"><Check size={14} className="mt-1 text-emerald-500"/>北科大、政大、世新 業界導師</li><li className="flex items-start gap-2"><Check size={14} className="mt-1 text-emerald-500"/>2021 MarTech 行銷科技行銷長認證班 講師</li></ul><ul className="space-y-2"><li className="flex items-start gap-2"><Check size={14} className="mt-1 text-emerald-500"/>2021/2024/2025 T大使與產業尖兵 講師</li><li className="flex items-start gap-2"><Check size={14} className="mt-1 text-emerald-500"/>MarTech 行銷科技經理人培訓班講師 (第3-6屆)</li><li className="flex items-start gap-2"><Check size={14} className="mt-1 text-emerald-500"/>2025 新光人壽 AI 工具應用 企業內訓講師</li></ul></div></div>
+                        </div>
+                        <div className="bg-slate-50 p-6 rounded-xl text-center"><p className="text-slate-500 text-sm italic">"我喜歡創新，我喜歡新科技應用，我喜歡思考。我是一位非常有經驗的品牌行銷、行銷科技、生成式AI創作者及講師。" —— Tony 老師</p></div>
+                    </div>
+                    );
+
+                case 'settings':
+                    return (
+                    <div className="p-8 max-w-3xl mx-auto">
+                        <header className="mb-10"><h1 className="text-3xl font-bold text-slate-900 mb-2">設定與 AI 連線</h1><p className="text-slate-500">設定您的 Google Gemini API Key 以解鎖完整生成能力。</p></header>
+                        <div className="bg-white rounded-xl border border-emerald-100 p-6 mb-8 shadow-sm"><h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2 text-lg"><Key size={20} className="text-emerald-600"/> API Key 金鑰設定</h3><div className="bg-slate-50 p-4 rounded-lg border border-slate-200"><label className="block text-xs font-bold text-slate-500 uppercase mb-2">Google Gemini API Key</label><div className="flex gap-2"><input type="password" placeholder="請在此貼上您的 API Key (AIzaSy...)" className="flex-1 p-3 border border-slate-300 rounded-lg bg-white focus:border-emerald-500 outline-none font-mono text-sm" value={apiKey} onChange={e => setApiKey(e.target.value)}/><div className="flex items-center px-4 bg-emerald-50 text-emerald-700 rounded-lg font-bold text-sm">{apiKey ? <><Check size={16} className="mr-1"/> 已設定</> : "未設定"}</div></div><p className="text-xs text-slate-400 mt-2 flex items-center gap-1"><ShieldCheck size={12}/> 您的 Key 僅儲存於此瀏覽器的 LocalStorage，不會上傳至任何外部伺服器。</p></div>{!apiKey && (<div className="mt-4 flex items-center gap-2 text-sm text-blue-600 bg-blue-50 p-3 rounded-lg"><Info size={16}/><span>沒有 Key 嗎？</span><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="underline font-bold hover:text-blue-800 flex items-center gap-1">前往 Google AI Studio 免費獲取 <ExternalLink size={12}/></a></div>)}</div>
+                        <div className="bg-white rounded-xl border border-slate-200 p-6 mb-8 shadow-sm"><h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2 text-lg"><Save size={20} className="text-slate-400"/> 資料管理</h3><div className="flex items-center justify-between"><p className="text-sm text-slate-500">如果祝福庫顯示空白，或您想恢復原廠的大師範例，請點擊此處。</p><button onClick={handleResetLibrary} className="bg-white border border-slate-300 text-slate-600 hover:bg-slate-50 hover:text-emerald-600 px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 transition-colors"><RefreshCw size={16} /> 重置並載入範例資料</button></div></div>
+                        <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl p-8 text-white relative overflow-hidden"><div className="flex items-center gap-4 mb-4 relative z-10"><div className="p-3 bg-white/10 rounded-lg"><Brain size={24} className="text-emerald-400"/></div><div><h3 className="font-bold text-lg">AI 角色模型：{AI_PERSONA.role}</h3><p className="text-slate-400 text-sm">{AI_PERSONA.identity}</p></div></div><p className="text-sm text-slate-300 leading-relaxed opacity-80 border-l-2 border-emerald-500 pl-4 relative z-10">{AI_PERSONA.definition}</p><div className="absolute top-0 right-0 p-24 bg-emerald-500/10 rounded-full blur-3xl -mr-10 -mt-10"></div></div>
+                    </div>
+                    );
+                default: return <div>WIP</div>;
+                }
+            };
+
+            return (
+                <div className="flex h-screen bg-slate-100 font-sans text-slate-900">
+                <aside className="w-64 bg-slate-900 flex flex-col shadow-xl z-20">
+                    <div className="p-6 border-b border-slate-800">
+                    <div className="flex items-center space-x-2 text-emerald-400"><div className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/10 overflow-hidden"><img src={IMAGES.LOGO} className="w-full h-full object-contain"/></div><span className="text-xl font-bold tracking-tight text-white">祝福語BlessingOS</span></div>
+                    <p className="text-slate-500 text-xs mt-2 pl-1">V4.3 / Enterprise</p>
+                    </div>
+                    <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+                    <SidebarItem icon={LayoutDashboard} label="儀表板" active={activePage === 'dashboard'} onClick={() => setActivePage('dashboard')} />
+                    <SidebarItem icon={Sparkles} label="生成祝福" active={activePage === 'generate'} onClick={() => setActivePage('generate')} />
+                    <SidebarItem icon={Library} label="祝福庫" active={activePage === 'library'} onClick={() => setActivePage('library')} />
+                    <SidebarItem icon={FileText} label="模板庫" active={activePage === 'templates'} onClick={() => setActivePage('templates')} />
+                    <SidebarItem icon={User} label="關於顧問" active={activePage === 'profile'} onClick={() => setActivePage('profile')} />
+                    <div className="pt-4 mt-4 border-t border-slate-800"><SidebarItem icon={Settings} label="設定" active={activePage === 'settings'} onClick={() => setActivePage('settings')} /></div>
+                    </nav>
+                    <div className="p-4 bg-slate-800 m-4 rounded-xl"><div className="flex justify-between items-end mb-2"><div className="text-xs text-slate-400">API STATUS</div><div className={`text-xs font-bold ${apiKey ? 'text-emerald-400' : 'text-orange-400'}`}>{apiKey ? 'CONNECTED' : 'OFFLINE'}</div></div><div className="w-full bg-slate-700 h-1.5 rounded-full"><div className={`h-full transition-all ${apiKey ? 'bg-emerald-500 w-full' : 'bg-orange-500 w-1/4'}`}></div></div></div>
+                </aside>
+                <main className="flex-1 flex flex-col overflow-hidden relative">
+                    <header className="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-8 shadow-sm z-10"><div className="relative w-96"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18}/><input type="text" placeholder="搜尋祝福..." className="w-full pl-10 pr-4 py-2 bg-slate-100 border-none rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm"/></div><div className="flex items-center space-x-4"><div className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity" onClick={() => setActivePage('profile')}><img src={IMAGES.AVATAR} className="w-8 h-8 rounded-full border border-emerald-200"/><span className="text-sm font-medium text-slate-700">Tony 老師</span></div></div></header>
+                    <div className="flex-1 overflow-hidden relative flex flex-col">
+                        <div className="flex-1 overflow-y-auto">{renderContent()}</div>
+                        <footer className="bg-slate-50 border-t border-slate-200 py-3 px-8 text-center z-10"><p className="text-[10px] text-slate-400 font-medium">© 2026 TONY STUDIO. 本教材由 TONY STUDIO 楊文澤顧問設計. All Rights Reserved.</p></footer>
+                    </div>
+                </main>
+                {/* Rewrite Modal */}
+                {rewriteModalOpen && editingItem && (
+                    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center backdrop-blur-sm animate-fadeIn">
+                    <div className="bg-white rounded-2xl shadow-2xl w-[500px] overflow-hidden">
+                        <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50"><h3 className="font-bold text-slate-800 flex items-center gap-2"><Edit3 size={18} className="text-emerald-600"/> 改寫祝福</h3><button onClick={() => setRewriteModalOpen(false)} className="text-slate-400 hover:text-slate-600">&times;</button></div>
+                        <div className="p-6">
+                        <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-6 text-sm text-slate-700 italic">"{editingItem.message}"</div>
+                        <div className="mb-6"><label className="block text-sm font-bold text-slate-700 mb-3">改寫方向</label><div className="grid grid-cols-2 gap-2">{['更正式', '更溫暖', '更簡短', '更俏皮', '更像卡片', '更像貼文'].map(dir => (<button key={dir} onClick={() => setRewriteDirection(dir)} className={`px-4 py-2 rounded-lg text-sm border text-left ${rewriteDirection === dir ? 'bg-emerald-50 border-emerald-500 text-emerald-700 font-bold' : 'border-slate-200 text-slate-600 hover:border-emerald-300'}`}>{dir}</button>))}</div></div>
+                        <button onClick={handleRewrite} disabled={isRewriting || !rewriteDirection} className="w-full bg-slate-900 text-white font-bold py-3 rounded-xl hover:bg-emerald-600 disabled:opacity-50 flex items-center justify-center gap-2">{isRewriting ? <Loader2 className="animate-spin"/> : <Zap size={16}/>}<span>AI 重新生成</span></button>
+                        </div>
+                    </div>
+                    </div>
+                )}
+                </div>
+            );
+        };
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<BlessingOS />);
+    </script>
+</body>
+</html>
